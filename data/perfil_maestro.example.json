@@ -1,0 +1,41 @@
+{
+  "candidate": {
+    "full_name": "Jane Doe",
+    "location": "City, Country",
+    "phone": "+00 00000000",
+    "email": "jane.doe@example.com",
+    "github": "https://github.com/example",
+    "linkedin": "https://linkedin.com/in/example",
+    "portfolio": "https://example.com"
+  },
+  "education": [
+    {
+      "degree": "B.S. in Systems Engineering",
+      "institution": "Example University",
+      "status": "Graduate"
+    }
+  ],
+  "experience": [
+    {
+      "company": "Example Corp",
+      "role": "Full Stack Developer",
+      "period": "2023 - Present",
+      "stack": ["Python", "FastAPI", "PostgreSQL", "Docker"],
+      "highlights": [
+        "Built REST APIs and containerized internal modules."
+      ]
+    }
+  ],
+  "certifications": [
+    {
+      "name": "Cybersecurity Fundamentals",
+      "issuer": "Example Academy"
+    }
+  ],
+  "honesty_rules": {
+    "prohibited_entities": [],
+    "excluded_production_stacks": ["Java", "Spring Boot", "Oracle PL/SQL", "Kotlin", "Android Nativo"],
+    "penalize_missing_stack_or_high_seniority": true,
+    "never_invent_experience": true
+  }
+}

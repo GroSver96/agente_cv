@@ -1,0 +1,45 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# SSH keys, certificates & OCI credentials
+*.pem
+*.key
+*.pub
+id_rsa*
+id_ed25519*
+*.ppk
+.oci/
+
+# OAuth & Google API credentials
+*client_secret*.json
+*credentials*.json
+token*.json
+storage/credentials/*
+!storage/credentials/.gitkeep
+
+# Personal candidate data (keep only example template public)
+data/perfil_maestro.json
+
+# Generated artifacts & local database volumes
+storage/generated_pdfs/*
+!storage/generated_pdfs/.gitkeep
+*.pdf
+postgres_data/
+
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
