@@ -18,7 +18,7 @@ def main() -> None:
         str(settings.gmail_credentials_path),
         GMAIL_SCOPES,
     )
-    creds = flow.run_local_server(port=0)
+    creds = flow.run_local_server(port=0, open_browser=False)
     settings.gmail_token_path.parent.mkdir(parents=True, exist_ok=True)
     settings.gmail_token_path.write_text(creds.to_json(), encoding="utf-8")
     print(f"Token guardado correctamente en: {settings.gmail_token_path}")

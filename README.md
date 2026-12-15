@@ -74,10 +74,10 @@ Diseñado con presupuesto **$0/mes** para ejecutarse de forma modular y liviana 
    ```
 
 3. **(Opcional para Gmail API) Autorizar OAuth2 en local:**
-   * Descarga tus credenciales de cliente OAuth Desktop desde Google Cloud Console (con Gmail API habilitada) en `storage/credentials/client_secret.json`.
-   * Ejecuta en tu entorno local para generar `storage/credentials/token.json`:
+   * Habilita **Gmail API** en tu proyecto de Google Cloud Console y descarga tus credenciales OAuth Desktop en `storage/credentials/client_secret.json`.
+   * Ejecuta en tu entorno local para generar `storage/credentials/token.json` (imprime la URL en consola si estás en WSL2):
      ```bash
-     python3 scripts/auth_gmail.py
+     PYTHONPATH=. .venv/bin/python scripts/auth_gmail.py
      ```
 
 4. **Verificar salud y explorar la API interactiva:**
