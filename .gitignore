@@ -25,6 +25,8 @@ data/perfil_maestro.json
 # Generated artifacts & local database volumes
 storage/generated_pdfs/*
 !storage/generated_pdfs/.gitkeep
+storage/backups/*
+!storage/backups/.gitkeep
 *.pdf
 postgres_data/
 

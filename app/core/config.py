@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     gmail_credentials_path: Path = Field(default=Path("storage/credentials/client_secret.json"))
     gmail_token_path: Path = Field(default=Path("storage/credentials/token.json"))
 
+    scheduler_enabled: bool = Field(default=False)
+    scheduler_scan_interval_minutes: int = Field(default=360, ge=5)
+    scheduler_poll_telegram_seconds: int = Field(default=60, ge=10)
+
 
 @lru_cache
 def get_settings() -> Settings:

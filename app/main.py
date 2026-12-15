@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import Depends, FastAPI
@@ -8,14 +10,31 @@ from app.api.routes.jobs import router as jobs_router
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.logging import configure_logging
+from app.services.scheduler import SchedulerManager
 
 settings = get_settings()
 configure_logging(settings.log_level)
+scheduler_manager = SchedulerManager(settings)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Iniciar y detener el scheduler autónomo junto al ciclo de vida FastAPI."""
+    await scheduler_manager.start()
+    try:
+        yield
+    finally:
+        await scheduler_manager.stop()
+
 
 app = FastAPI(
     title="Agente Automatizado de Postulaciones Laborales",
-    version="0.1.0",
-    description="MVP Fase 1: Ingesta, deduplicación PostgreSQL y evaluación honesta con Gemini.",
+    version="0.3.0",
+    description=(
+        "Ingesta, deduplicación PostgreSQL, evaluación honesta con Gemini, "
+        "CV PDF ATS de 1 página y Telegram HITL."
+    ),
+    lifespan=lifespan,
 )
 app.include_router(jobs_router)
 

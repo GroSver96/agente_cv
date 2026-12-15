@@ -22,6 +22,7 @@ from app.services.pipeline import (
     poll_telegram_approvals,
     process_viable_job,
 )
+from app.services.scheduler import run_full_cycle
 
 router = APIRouter(prefix="/api/v1", tags=["jobs"])
 
@@ -206,3 +207,17 @@ def poll_telegram(db: DbSession) -> dict[str, int]:
         return poll_telegram_approvals(db)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/pipeline/run-cycle")
+def trigger_full_cycle(
+    db: DbSession,
+    limit_per_portal: int = Query(default=8, ge=1, le=20),
+    max_gmail_results: int = Query(default=15, ge=1, le=30),
+) -> dict[str, int]:
+    """Ejecutar manualmente un ciclo completo de recolección, evaluación y entrega."""
+    return run_full_cycle(
+        db,
+        limit_per_portal=limit_per_portal,
+        max_gmail_results=max_gmail_results,
+    )

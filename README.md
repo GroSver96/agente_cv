@@ -1,36 +1,27 @@
 # Agente Automatizado de Postulaciones Laborales con IA
 
+[![CI - Calidad, Pruebas y Docker Build](https://github.com/GroSver96/agente_cv/actions/workflows/ci.yml/badge.svg)](https://github.com/GroSver96/agente_cv/actions/workflows/ci.yml)
+
 Sistema automatizado de ingesta, deduplicación, evaluación honesta de vacantes laborales con **Gemini API** (salida JSON estructurada con Pydantic), generación de CV en PDF de **1 página exacta compatible con filtros ATS** y flujo **Human-in-the-Loop (HITL)** vía **Gmail API** y **Telegram Bot**.
 
-Diseñado con presupuesto **$0/mes** para ejecutarse de forma modular y liviana (~250–300 MB RAM) en **Oracle Cloud Infrastructure (OCI) Always Free (`ARM64` / `VM.Standard.A1.Flex`)** y pruebas locales en WSL2 + Docker.
+Diseñado con presupuesto **$0/mes** para ejecutarse de forma modular y liviana (~250–380 MB RAM) en **Oracle Cloud Infrastructure (OCI) Always Free (`VM.Standard.E2.1.Micro` o `VM.Standard.A1.Flex` ARM64)** y desarrollo local en WSL2 + Docker.
 
 ---
 
 ## Arquitectura del Flujo
 
-```text
-[Alertas Gmail API]   [Portales: Trabajópolis / Trabajito / Trabajando.com.bo]
-         \                                      /
-          v                                    v
-   +----------------------------------------------------+
-   | 1. Ingesta & Deduplicación SHA-256 (PostgreSQL 16) |
-   +----------------------------------------------------+
-                             |
-                             v
-   +----------------------------------------------------+
-   | 2. Evaluador IA (Gemini JSON/Pydantic + Guardrails)|
-   +----------------------------------------------------+
-              | <= 70%                     | > 70%
-              v                            v
-       [Descartada]        +------------------------------------+
-                           | 3. CV PDF ATS 1 pág. (WeasyPrint)  |
-                           |    + Carta + Guía + Canal          |
-                           +------------------------------------+
-                                            |
-                                            v
-                           +------------------------------------+
-                           | 4. Borrador Gmail + Telegram HITL  |
-                           +------------------------------------+
+```mermaid
+flowchart TD
+    A["Alertas LinkedIn (Gmail API)"] --> C["1. Ingesta y Deduplicación SHA-256 (PostgreSQL 16)"]
+    B["Portales: Trabajópolis / Trabajito / Trabajando.com.bo"] --> C
+    C --> D["2. Evaluador IA (Gemini JSON/Pydantic + Guardrails)"]
+    D -->|"Viabilidad <= 70%"| E["Descartada (Auditoría de brechas)"]
+    D -->|"Viabilidad > 70%"| F["3. CV PDF ATS 1 pág. (WeasyPrint) + Carta + Guía"]
+    F -->|"Correo directo"| G["Borrador MIME en Gmail API"]
+    F -->|"Portal / Formulario / QR"| H["Canal externo detectado"]
+    G --> I["4. Alerta Telegram + PDF + Botones HITL"]
+    H --> I
+    I -->|"Aprobación humana"| J["Envío de borrador Gmail / Confirmación"]
 ```
 
 ---
@@ -40,19 +31,19 @@ Diseñado con presupuesto **$0/mes** para ejecutarse de forma modular y liviana 
 * **Evaluación estrictamente honesta (`guardrails.py`):** Contrasta cada vacante contra un perfil maestro verificado (`data/perfil_maestro.json`), penaliza automáticamente vacantes que exijan stacks no manejados en producción o seniority alto, y bloquea entidades o tecnologías no autorizadas antes de generar cualquier entregable.
 * **CV PDF optimizado para filtros ATS (1 página exacta):** Plantilla Jinja2 + WeasyPrint en columna única lineal (sin tablas de maquetación, barras laterales, imágenes, iconos SVG ni emojis), tipografía estándar parseable (`Liberation Sans` / `DejaVu Sans`), encabezados ATS estándar en español y ajuste automático de densidad para garantizar exactamente **1 página**.
 * **Human-in-the-Loop (HITL) seguro:** Si la vacante tiene correo directo, crea un **borrador** en Gmail API sin enviarlo automáticamente; envía el resumen, guía de entrevista, canal detectado y el PDF adjunto a Telegram con botones interactivos para aprobar o descartar.
-* **Arquitectura Ultra-Liviana ($0/mes):** Evita Redis/Celery usando PostgreSQL 16 Alpine como almacenamiento transaccional de estados y `FastAPI` + `uvicorn` (~2 contenedores en total).
-* **Seguridad y Privacidad por defecto:** `.env`, llaves SSH (`*.pem`, `*.key`, `id_ed25519*`), credenciales OAuth (`storage/credentials/`), PDFs generados y `data/perfil_maestro.json` real están bloqueados en `.gitignore`.
+* **Autonomía sin Redis ni Celery ($0/mes):** Incluye un `SchedulerManager` `asyncio` liviano integrado en FastAPI (`SCHEDULER_ENABLED=true` en producción) más PostgreSQL 16 Alpine como almacenamiento transaccional de estados (~2 contenedores en total).
+* **Seguridad y Privacidad por defecto:** `.env`, llaves SSH (`*.pem`, `*.key`, `id_ed25519*`), credenciales OAuth (`storage/credentials/`), respaldos (`storage/backups/`), PDFs generados y `data/perfil_maestro.json` real están bloqueados en `.gitignore`.
 
 ---
 
 ## Stack Tecnológico
 
-* **Backend & API:** Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic
+* **Backend & API:** Python 3.11, FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic, `asyncio` Scheduler
 * **Base de Datos:** PostgreSQL 16 Alpine (`jobs`, `job_evaluations`, `job_deliverables`, `notification_logs`)
 * **IA Evaluadora:** Google Gemini API (`google-genai`, `gemini-3.5-flash-lite` con `response_schema`)
 * **Generación PDF ATS:** Jinja2 + WeasyPrint + Pango/Liberation Sans (verificación dura de 1 página)
 * **Canales e Integraciones:** Gmail API OAuth2 (`google-api-python-client`), Telegram Bot API (`httpx`), `BeautifulSoup4`
-* **Infraestructura:** Docker, Docker Compose, GitHub Actions *(Fase 3)*, OCI Always Free `ARM64` *(Fase 3)*
+* **Infraestructura & CI/CD:** Docker, Docker Compose (`dev` y `prod`), GitHub Actions CI, OCI Always Free (`E2.1.Micro` / `A1.Flex`)
 
 ---
 
@@ -96,6 +87,13 @@ Diseñado con presupuesto **$0/mes** para ejecutarse de forma modular y liviana 
 | `POST` | `/api/v1/collect/portals` | Recolecta ofertas de portales bolivianos y deduplica en PostgreSQL. |
 | `POST` | `/api/v1/collect/gmail` | Lee alertas de empleo de LinkedIn desde Gmail API sin scraping directo. |
 | `POST` | `/api/v1/telegram/poll-approvals` | Procesa aprobaciones/descartes desde los botones inline de Telegram. |
+| `POST` | `/api/v1/pipeline/run-cycle` | Ejecuta manualmente un ciclo completo de recolección, evaluación y notificación. |
+
+---
+
+## Despliegue en Producción (OCI Always Free)
+
+Consulta la guía paso a paso en [docs/despliegue_oci.md](docs/despliegue_oci.md) para aprovisionar la VM (`scripts/setup_oci_vm.sh`), levantar `docker-compose.prod.yml` y programar respaldos diarios con `scripts/backup_db.sh`.
 
 ---
 
@@ -116,7 +114,8 @@ docker-compose run --rm --no-deps --user root -v "$PWD/tests:/app/tests:ro" app 
 * [x] **Fase 0:** Estructura base, `.gitignore` blindado, licencia MIT y plantillas de configuración.
 * [x] **Fase 1:** MVP Local — FastAPI, PostgreSQL 16 + Alembic, deduplicación SHA-256, detección de canal, evaluador Gemini JSON y guardrails de honestidad.
 * [x] **Fase 2:** CV PDF ATS de 1 página exacta (4 enfoques con WeasyPrint), integración Gmail API OAuth2 (alertas LinkedIn + borradores MIME) y bot de Telegram HITL.
-* [ ] **Fase 3:** Build Docker multi-arquitectura (`linux/arm64`), CI en GitHub Actions y despliegue en Oracle Cloud Always Free (`sa-santiago-1`).
+* [x] **Fase 3 (Código & CI):** Scheduler autónomo liviano, `docker-compose.prod.yml`, scripts de setup/backup OCI y pipeline CI en GitHub Actions.
+* [ ] **Despliegue OCI:** Puesta en marcha en VM Always Free (`sa-santiago-1`) y monitoreo continuo.
 
 ---
 
