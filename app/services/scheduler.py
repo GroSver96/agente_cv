@@ -2,12 +2,14 @@ import asyncio
 import contextlib
 import logging
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
 
 from app.collectors.gmail_alerts import collect_linkedin_gmail_alerts
 from app.collectors.portals import collect_all_portals
 from app.core.config import Settings, get_settings
 from app.core.database import SessionLocal
+from app.domain.models import Job
 from app.services.deduplicator import ingest_job
 from app.services.evaluator import evaluate_job
 from app.services.gmail_auth import is_gmail_configured
@@ -16,13 +18,31 @@ from app.services.pipeline import poll_telegram_approvals, process_viable_job
 logger = logging.getLogger(__name__)
 
 
+def _evaluate_and_notify(
+    db: Session,
+    job: Job,
+    cfg: Settings,
+    metrics: dict[str, int],
+) -> None:
+    """Evaluate a pending job and generate/deliver deliverables if viable."""
+    if job.evaluation is None:
+        ev = evaluate_job(db, job, settings=cfg)
+        metrics["evaluated"] += 1
+    else:
+        ev = job.evaluation
+
+    if ev.is_viable and job.deliverable is None:
+        process_viable_job(db, job, send_telegram=True, settings=cfg)
+        metrics["notified"] += 1
+
+
 def run_full_cycle(
     db: Session,
     settings: Settings | None = None,
     limit_per_portal: int = 8,
     max_gmail_results: int = 15,
 ) -> dict[str, int]:
-    """Ejecutar recolección completa (Gmail + portales), deduplicación, evaluación y entrega."""
+    """Ejecutar recolección, deduplicación, evaluación y reintentos pendientes."""
     cfg = settings or get_settings()
     collected = []
 
@@ -39,39 +59,55 @@ def run_full_cycle(
     except Exception:
         logger.exception("Error al recolectar ofertas de portales locales.")
 
-    inserted = 0
-    duplicates = 0
-    evaluated = 0
-    notified = 0
-    errors = 0
+    metrics = {
+        "fetched": len(collected),
+        "inserted": 0,
+        "duplicates": 0,
+        "evaluated": 0,
+        "notified": 0,
+        "errors": 0,
+    }
+    processed_ids: set[object] = set()
 
     for item in collected:
         try:
             job, is_duplicate = ingest_job(db, item)
             if is_duplicate:
-                duplicates += 1
+                metrics["duplicates"] += 1
+                if job.evaluation is None and job.id not in processed_ids:
+                    processed_ids.add(job.id)
+                    _evaluate_and_notify(db, job, cfg, metrics)
                 continue
-            inserted += 1
 
-            if job.evaluation is None:
-                ev = evaluate_job(db, job, settings=cfg)
-                evaluated += 1
-                if ev.is_viable:
-                    process_viable_job(db, job, send_telegram=True, settings=cfg)
-                    notified += 1
+            metrics["inserted"] += 1
+            processed_ids.add(job.id)
+            _evaluate_and_notify(db, job, cfg, metrics)
         except Exception:
             db.rollback()
-            errors += 1
+            metrics["errors"] += 1
             logger.exception("Error procesando vacante '%s' (%s).", item.title, item.company)
 
-    metrics = {
-        "fetched": len(collected),
-        "inserted": inserted,
-        "duplicates": duplicates,
-        "evaluated": evaluated,
-        "notified": notified,
-        "errors": errors,
-    }
+    # Recuperar vacantes que quedaron en 'ingested' por errores transitorios (ej. 503 de Gemini)
+    pending_jobs = list(
+        db.scalars(
+            select(Job)
+            .options(selectinload(Job.evaluation), selectinload(Job.deliverable))
+            .where(Job.status == "ingested")
+            .order_by(Job.discovered_at.asc())
+            .limit(20)
+        ).all()
+    )
+    for pending in pending_jobs:
+        if pending.id in processed_ids:
+            continue
+        try:
+            processed_ids.add(pending.id)
+            _evaluate_and_notify(db, pending, cfg, metrics)
+        except Exception:
+            db.rollback()
+            metrics["errors"] += 1
+            logger.exception("Error reintentando vacante pendiente '%s'.", pending.title)
+
     logger.info("Ciclo autónomo completado: %s", metrics)
     return metrics
 

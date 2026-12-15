@@ -35,7 +35,12 @@ def test_run_full_cycle_counts_metrics_and_handles_errors(monkeypatch) -> None:
 
     def fake_ingest(_db, item):
         call_count["n"] += 1
-        job = SimpleNamespace(id=f"id-{call_count['n']}", title=item.title, evaluation=None)
+        job = SimpleNamespace(
+            id=f"id-{call_count['n']}",
+            title=item.title,
+            evaluation=None,
+            deliverable=None,
+        )
         return job, False
 
     def fake_evaluate(_db, job, settings=None):
@@ -53,6 +58,7 @@ def test_run_full_cycle_counts_metrics_and_handles_errors(monkeypatch) -> None:
     )
 
     db = MagicMock()
+    db.scalars.return_value.all.return_value = []
     metrics = scheduler_mod.run_full_cycle(db, settings=Settings(gemini_api_key="test"))
 
     assert metrics["fetched"] == 2

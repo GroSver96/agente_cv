@@ -1,7 +1,9 @@
 import json
 import logging
+import time
 
 from google import genai
+from google.genai import errors as genai_errors
 from google.genai import types
 from sqlalchemy.orm import Session
 
@@ -36,29 +38,53 @@ def build_evaluation_prompt(job: Job, profile: MasterProfile) -> str:
     )
 
 
+_FALLBACK_MODELS = (
+    "gemini-3.5-flash",
+    "gemini-flash-lite-latest",
+)
+
+
 def call_gemini_evaluator(
     prompt: str,
     api_key: str,
     model_name: str,
-) -> EvaluationOutput:
-    """Invoke Gemini API with Pydantic structured JSON output."""
+) -> tuple[EvaluationOutput, str]:
+    """Invoke Gemini API with fallback models on transient 503/429 spikes."""
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured in .env")
 
     client = genai.Client(api_key=api_key)
-    response = client.models.generate_content(
-        model=model_name,
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=EvaluationOutput,
-            temperature=0.1,
-        ),
-    )
-    if not response.text:
-        raise RuntimeError("Gemini returned an empty evaluation response.")
+    candidates = list(dict.fromkeys([model_name, *_FALLBACK_MODELS]))
+    last_exc: Exception | None = None
 
-    return EvaluationOutput.model_validate_json(response.text)
+    for idx, candidate_model in enumerate(candidates):
+        try:
+            response = client.models.generate_content(
+                model=candidate_model,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    response_schema=EvaluationOutput,
+                    temperature=0.1,
+                ),
+            )
+            if not response.text:
+                raise RuntimeError("Gemini returned an empty evaluation response.")
+            return EvaluationOutput.model_validate_json(response.text), candidate_model
+        except genai_errors.APIError as exc:
+            last_exc = exc
+            if exc.code in (429, 500, 503, 504) and idx + 1 < len(candidates):
+                logger.warning(
+                    "Gemini %s devolvió %s; probando modelo alternativo %s.",
+                    candidate_model,
+                    exc.code,
+                    candidates[idx + 1],
+                )
+                time.sleep(1.5)
+                continue
+            raise
+
+    raise last_exc or RuntimeError("No se pudo evaluar la vacante con Gemini.")
 
 
 def evaluate_job(
@@ -74,7 +100,7 @@ def evaluate_job(
     profile = load_master_profile(cfg.master_profile_path)
     prompt = build_evaluation_prompt(job, profile)
 
-    raw_eval = call_gemini_evaluator(
+    raw_eval, used_model = call_gemini_evaluator(
         prompt=prompt,
         api_key=cfg.gemini_api_key,
         model_name=cfg.gemini_model,
@@ -94,7 +120,7 @@ def evaluate_job(
         missing_gaps=honest_eval.missing_gaps,
         verdict_summary=honest_eval.verdict_summary,
         interview_study_guide=honest_eval.interview_study_guide,
-        model_name=cfg.gemini_model,
+        model_name=used_model,
     )
     db.add(evaluation)
 
