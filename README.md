@@ -91,9 +91,10 @@ flowchart TD
 
 ---
 
-## Despliegue en Producción (OCI Always Free)
+## Despliegue y Operación en Producción (OCI Always Free)
 
-Consulta la guía paso a paso en [docs/despliegue_oci.md](docs/despliegue_oci.md) para aprovisionar la VM (`scripts/setup_oci_vm.sh`), levantar `docker-compose.prod.yml` y programar respaldos diarios con `scripts/backup_db.sh`.
+* **Despliegue inicial:** Consulta [docs/despliegue_oci.md](docs/despliegue_oci.md) para aprovisionar la VM (`scripts/setup_oci_vm.sh`), levantar `docker-compose.prod.yml` y programar respaldos diarios con `scripts/backup_db.sh`.
+* **Operación diaria y consultas SQL:** Consulta [docs/operacion_oci.md](docs/operacion_oci.md) para inspeccionar vacantes en PostgreSQL, revisar logs, lanzar ciclos manuales o restaurar respaldos.
 
 ---
 
@@ -103,7 +104,7 @@ Consulta la guía paso a paso en [docs/despliegue_oci.md](docs/despliegue_oci.md
 # Linter en entorno local
 .venv/bin/ruff check .
 
-# Suite completa (incluyendo renderizado real PDF WeasyPrint en contenedor)
+# Suite completa (18 tests incluyendo renderizado real PDF WeasyPrint en contenedor)
 docker-compose run --rm --no-deps --user root -v "$PWD/tests:/app/tests:ro" app sh -c "pip install -q pytest && pytest -v"
 ```
 
@@ -114,8 +115,8 @@ docker-compose run --rm --no-deps --user root -v "$PWD/tests:/app/tests:ro" app 
 * [x] **Fase 0:** Estructura base, `.gitignore` blindado, licencia MIT y plantillas de configuración.
 * [x] **Fase 1:** MVP Local — FastAPI, PostgreSQL 16 + Alembic, deduplicación SHA-256, detección de canal, evaluador Gemini JSON y guardrails de honestidad.
 * [x] **Fase 2:** CV PDF ATS de 1 página exacta (4 enfoques con WeasyPrint), integración Gmail API OAuth2 (alertas LinkedIn + borradores MIME) y bot de Telegram HITL.
-* [x] **Fase 3 (Código & CI):** Scheduler autónomo liviano, `docker-compose.prod.yml`, scripts de setup/backup OCI y pipeline CI en GitHub Actions.
-* [ ] **Despliegue OCI:** Puesta en marcha en VM Always Free (`sa-santiago-1`) y monitoreo continuo.
+* [x] **Fase 3 (Código & CI):** Scheduler autónomo liviano (con fallback automático ante `503`), `docker-compose.prod.yml`, scripts de setup/backup OCI y pipeline CI en GitHub Actions.
+* [x] **Despliegue OCI:** En ejecución continua 24/7 sobre `VM.Standard.E2.1.Micro` (`sa-santiago-1`, $0/mes) con swap de 2 GB y backups diarios.
 
 ---
 
