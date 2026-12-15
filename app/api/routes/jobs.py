@@ -48,6 +48,8 @@ def ingest_and_evaluate_one(
             evaluated_now = True
         except RuntimeError as exc:
             raise HTTPException(status_code=503, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Evaluation error: {exc}") from exc
 
     db.refresh(job)
     return IngestAndEvaluateResponse(

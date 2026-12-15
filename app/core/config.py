@@ -22,7 +22,7 @@ class Settings(BaseSettings):
     )
 
     gemini_api_key: str = Field(default="")
-    gemini_model: str = Field(default="gemini-2.5-flash")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
 
     telegram_bot_token: str = Field(default="")
     telegram_chat_id: str = Field(default="")
