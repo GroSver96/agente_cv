@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     master_profile_path: Path = Field(default=Path("data/perfil_maestro.json"))
     viability_threshold: int = Field(default=70, ge=0, le=100)
 
+    templates_dir: Path = Field(default=Path("templates/cv"))
+    generated_pdfs_dir: Path = Field(default=Path("storage/generated_pdfs"))
+
+    gmail_credentials_path: Path = Field(default=Path("storage/credentials/client_secret.json"))
+    gmail_token_path: Path = Field(default=Path("storage/credentials/token.json"))
+
 
 @lru_cache
 def get_settings() -> Settings:

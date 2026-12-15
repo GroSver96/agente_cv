@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>CV - {{ candidate.full_name }}</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="{{ density_class }}">
+  <header class="cv-header">
+    <h1>{{ candidate.full_name }}</h1>
+    <p class="headline">{{ headline }}</p>
+    <p class="contact-line">
+      {{ candidate.location }} | {{ candidate.phone }} | {{ candidate.email }}
+    </p>
+    <p class="links-line">
+      GitHub: {{ candidate.github }} | LinkedIn: {{ candidate.linkedin }} | Portafolio: {{ candidate.portfolio }}
+    </p>
+  </header>
+
+  <section class="cv-section">
+    <h2>PERFIL PROFESIONAL</h2>
+    <p>{{ professional_summary }}</p>
+  </section>
+
+  <section class="cv-section">
+    <h2>HABILIDADES TÉCNICAS</h2>
+    {% for group in skill_groups %}
+    <p class="skill-row"><strong>{{ group.label }}:</strong> {{ group.skills | join(", ") }}</p>
+    {% endfor %}
+  </section>
+
+  <section class="cv-section">
+    <h2>EXPERIENCIA LABORAL</h2>
+    {% for exp in experiences %}
+    <article class="exp-item">
+      <h3>{{ exp.role }} | {{ exp.company }}</h3>
+      <p class="meta">{{ exp.period }} | Tecnologías: {{ exp.stack | join(", ") }}</p>
+      <ul>
+        {% for bullet in exp.highlights %}
+        <li>{{ bullet }}</li>
+        {% endfor %}
+      </ul>
+    </article>
+    {% endfor %}
+  </section>
+
+  <section class="cv-section">
+    <h2>FORMACIÓN ACADÉMICA</h2>
+    <ul class="plain-list">
+      {% for edu in education %}
+      <li><strong>{{ edu.degree }}</strong> ({{ edu.status }}) — {{ edu.institution }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="cv-section">
+    <h2>CERTIFICACIONES</h2>
+    <ul class="plain-list">
+      {% for cert in certifications %}
+      <li>{{ cert.name }} — {{ cert.issuer }}</li>
+      {% endfor %}
+    </ul>
+  </section>
+</body>
+</html>

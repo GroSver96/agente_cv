@@ -114,6 +114,19 @@ class EvaluationRead(BaseModel):
     evaluated_at: datetime
 
 
+class DeliverableRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    cv_focus_used: str
+    cv_pdf_path: str
+    cv_page_count: int
+    cover_letter: str
+    gmail_draft_id: str | None
+    gmail_message_id: str | None
+    human_approved_at: datetime | None
+    created_at: datetime
+
+
 class JobRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -129,6 +142,7 @@ class JobRead(BaseModel):
     status: str
     discovered_at: datetime
     evaluation: EvaluationRead | None = None
+    deliverable: DeliverableRead | None = None
 
 
 class IngestAndEvaluateResponse(BaseModel):

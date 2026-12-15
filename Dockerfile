@@ -6,10 +6,22 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN groupadd --system appuser && useradd --system --gid appuser appuser
+# Dependencias nativas livianas de WeasyPrint (compatibles con amd64 y arm64)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
+    libgdk-pixbuf-2.0-0 \
+    libffi8 \
+    shared-mime-info \
+    fonts-liberation \
+    fonts-dejavu-core \
+    && rm -rf /var/lib/apt/lists/*
 
-COPY pyproject.toml ./
+RUN groupadd --gid 1000 appuser && useradd --uid 1000 --gid appuser --create-home appuser
+
+COPY pyproject.toml README.md ./
 COPY app ./app
+COPY templates ./templates
 COPY alembic.ini ./
 COPY alembic ./alembic
 
