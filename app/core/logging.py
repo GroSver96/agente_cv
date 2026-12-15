@@ -11,3 +11,6 @@ def configure_logging(level: str = "INFO") -> None:
         handlers=[logging.StreamHandler(sys.stdout)],
         force=True,
     )
+    # Evitar que httpx imprima URLs completas con el token del bot de Telegram en logs
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+    logging.getLogger("httpcore").setLevel(logging.WARNING)
