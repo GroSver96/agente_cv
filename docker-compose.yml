@@ -1,0 +1,42 @@
+version: "2.4"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: agente_cv_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agente_cv}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-agente_cv_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-agente_cv}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agente_cv} -d ${POSTGRES_DB:-agente_cv}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agente_cv_app
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${APP_PORT:-8080}:8000"
+    volumes:
+      - ./data:/app/data:ro
+      - ./storage:/app/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 384m
+
+volumes:
+  postgres_data:
