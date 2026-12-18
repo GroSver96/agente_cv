@@ -16,6 +16,7 @@ from app.services.notifier import (
     fetch_telegram_updates,
     send_telegram_viable_alert,
 )
+from app.services.runtime_config import apply_runtime_rules, get_or_create_app_settings
 
 logger = logging.getLogger(__name__)
 
@@ -30,15 +31,17 @@ def process_viable_job(
     cfg = settings or get_settings()
     if job.evaluation is None:
         raise ValueError("La vacante debe evaluarse antes de generar entregables.")
-    if not job.evaluation.is_viable:
+    runtime = get_or_create_app_settings(db, cfg)
+    if job.evaluation.viability_score <= runtime.viability_threshold:
         raise ValueError(
-            f"La vacante tiene puntaje {job.evaluation.viability_score}% (no supera el umbral)."
+            f"La vacante tiene puntaje {job.evaluation.viability_score}% "
+            f"(no supera el umbral de {runtime.viability_threshold}%)."
         )
 
     if job.deliverable is not None:
         deliverable = job.deliverable
     else:
-        profile = load_master_profile(cfg.master_profile_path)
+        profile = apply_runtime_rules(load_master_profile(cfg.master_profile_path), runtime)
         pdf_path, page_count = generate_cv_pdf(
             profile=profile,
             job=job,

@@ -11,6 +11,7 @@ from app.core.config import Settings, get_settings
 from app.domain.guardrails import enforce_evaluation_honesty, load_master_profile
 from app.domain.models import Job, JobEvaluation
 from app.domain.schemas import EvaluationOutput, MasterProfile
+from app.services.runtime_config import apply_runtime_rules, get_or_create_app_settings
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +98,8 @@ def evaluate_job(
         return job.evaluation
 
     cfg = settings or get_settings()
-    profile = load_master_profile(cfg.master_profile_path)
+    runtime = get_or_create_app_settings(db, cfg)
+    profile = apply_runtime_rules(load_master_profile(cfg.master_profile_path), runtime)
     prompt = build_evaluation_prompt(job, profile)
 
     raw_eval, used_model = call_gemini_evaluator(
@@ -109,7 +111,7 @@ def evaluate_job(
         evaluation=raw_eval,
         job_description=f"{job.title}\n{job.raw_description}",
         profile=profile,
-        viability_threshold=cfg.viability_threshold,
+        viability_threshold=runtime.viability_threshold,
     )
 
     evaluation = JobEvaluation(
@@ -124,7 +126,7 @@ def evaluate_job(
     )
     db.add(evaluation)
 
-    is_viable = honest_eval.viability_score > cfg.viability_threshold
+    is_viable = honest_eval.viability_score > runtime.viability_threshold
     job.status = "viable" if is_viable else "discarded"
     db.commit()
     db.refresh(evaluation)

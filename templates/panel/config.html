@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card">
+  <h2>Configuración del Agente (Sin Tocar Código)</h2>
+  <p class="muted">Cualquier cambio aquí se guarda en PostgreSQL y se aplica de inmediato en la siguiente evaluación o escaneo.</p>
+  <form method="post" action="/panel/config">
+    <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+      <div class="form-row">
+        <label for="viability_threshold">Umbral de Viabilidad (%)</label>
+        <input id="viability_threshold" name="viability_threshold" type="number" min="0" max="100" value="{{ runtime.viability_threshold }}" required>
+      </div>
+      <div class="form-row">
+        <label for="scan_interval_minutes">Intervalo de Escaneo (minutos)</label>
+        <input id="scan_interval_minutes" name="scan_interval_minutes" type="number" min="5" max="1440" value="{{ runtime.scan_interval_minutes }}" required>
+      </div>
+      <div class="form-row" style="display:flex; align-items:center; gap:8px; padding-top:24px;">
+        <input id="scheduler_paused" name="scheduler_paused" type="checkbox" value="true" {% if runtime.scheduler_paused %}checked{% endif %} style="width:auto;">
+        <label for="scheduler_paused" style="margin:0;">Pausar escaneo automático</label>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <label for="search_keywords">Palabras clave de búsqueda (separadas por coma)</label>
+      <input id="search_keywords" name="search_keywords" type="text" value="{{ runtime.search_keywords | join(', ') }}">
+    </div>
+
+    <div class="form-row">
+      <label for="excluded_stacks">Tecnologías excluidas de producción (penalizan puntaje si la oferta las exige)</label>
+      <input id="excluded_stacks" name="excluded_stacks" type="text" value="{{ runtime.excluded_stacks | join(', ') }}">
+    </div>
+
+    <div class="form-row">
+      <label for="prohibited_entities">Empresas / entidades prohibidas (nunca aparecen en CV ni cartas)</label>
+      <input id="prohibited_entities" name="prohibited_entities" type="text" value="{{ runtime.prohibited_entities | join(', ') }}">
+    </div>
+
+    <button class="btn btn-primary" type="submit">Guardar Configuración</button>
+  </form>
+</div>
+
+<div class="section card">
+  <h2>Perfil Maestro del Candidato (<code>{{ profile_path }}</code>)</h2>
+  {% if not profile_writable %}
+    <p class="muted">Nota: el archivo está montado en modo solo lectura (<code>:ro</code>) en Docker. Puedes copiar o editar el JSON abajo si cambias el montaje a escritura.</p>
+  {% endif %}
+  <form method="post" action="/panel/config/profile">
+    <div class="form-row">
+      <textarea name="profile_json" rows="16" {% if not profile_writable %}readonly{% endif %}>{{ profile_json }}</textarea>
+    </div>
+    {% if profile_writable %}
+      <button class="btn btn-primary" type="submit">Guardar Perfil Maestro</button>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

@@ -2,10 +2,12 @@ from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Computed,
     DateTime,
     ForeignKey,
+    Integer,
     SmallInteger,
     String,
     Text,
@@ -140,3 +142,42 @@ class NotificationLog(Base):
     )
 
     job: Mapped["Job"] = relationship(back_populates="notifications")
+
+
+class AppSetting(Base):
+    """Runtime configuration editable from the web UI without restarting containers."""
+
+    __tablename__ = "app_settings"
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    viability_threshold: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=70)
+    scan_interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=360)
+    poll_telegram_seconds: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    scheduler_paused: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    search_keywords: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    excluded_stacks: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    prohibited_entities: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
+
+
+class ScanRun(Base):
+    """Execution history and error summary for scheduled and manual pipeline cycles."""
+
+    __tablename__ = "scan_runs"
+
+    id: Mapped[UUID] = mapped_column(PG_UUID(as_uuid=True), primary_key=True, default=uuid4)
+    trigger: Mapped[str] = mapped_column(String(24), nullable=False, default="scheduler")
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="running")
+    fetched: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    inserted: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    duplicates: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    evaluated: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    notified: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    errors: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_summary: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    started_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

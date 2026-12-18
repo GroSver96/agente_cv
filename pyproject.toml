@@ -24,6 +24,7 @@ dependencies = [
     "weasyprint>=62.3,<69.0",
     "google-api-python-client>=2.150.0,<3.0.0",
     "google-auth-oauthlib>=1.2.1,<2.0.0",
+    "python-multipart>=0.0.12,<1.0.0",
 ]
 
 [project.optional-dependencies]

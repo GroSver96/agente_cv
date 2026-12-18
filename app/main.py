@@ -7,6 +7,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.api.routes.jobs import router as jobs_router
+from app.api.routes.panel import router as panel_router
 from app.core.config import get_settings
 from app.core.database import get_db
 from app.core.logging import configure_logging
@@ -37,6 +38,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.include_router(jobs_router)
+app.include_router(panel_router)
 
 
 @app.get("/health", tags=["system"])

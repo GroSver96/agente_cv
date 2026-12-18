@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:16px;">
+  <div>
+    <h1 style="margin:0; font-size:1.35rem;">Estado General del Agente</h1>
+    <span class="muted">
+      Umbral actual: <strong>{{ runtime.viability_threshold }}%</strong> |
+      Escaneo cada <strong>{{ runtime.scan_interval_minutes }} min</strong> |
+      Scheduler:
+      {% if runtime.scheduler_paused %}
+        <span class="badge badge-warning">Pausado</span>
+      {% else %}
+        <span class="badge badge-ok">Activo</span>
+      {% endif %}
+    </span>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a class="btn" href="/panel?live=1">Probar Conexiones API</a>
+    <form method="post" action="/panel/actions/run-cycle" style="margin:0;">
+      <button class="btn btn-primary" type="submit">Ejecutar Escaneo Ahora</button>
+    </form>
+  </div>
+</div>
+
+<div class="grid grid-5">
+  <div class="card">
+    <div class="kpi-label">Último Escaneo</div>
+    <div class="kpi-value" style="font-size:1.05rem; margin-top:8px;">
+      {% if last_run %}
+        {{ last_run.started_at.strftime("%Y-%m-%d %H:%M") }} UTC
+      {% else %}
+        Sin registros aún
+      {% endif %}
+    </div>
+    <div class="muted">
+      {% if last_run %}
+        Estado: {{ last_run.status }} ({{ last_run.trigger }})
+      {% else %}
+        Ejecuta un escaneo manual o espera al scheduler
+      {% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Total Vacantes</div>
+    <div class="kpi-value">{{ stats.total }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Viables (&gt; {{ runtime.viability_threshold }}%)</div>
+    <div class="kpi-value" style="color:#34d399;">{{ stats.viable }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Descartadas</div>
+    <div class="kpi-value" style="color:#94a3b8;">{{ stats.discarded }}</div>
+  </div>
+  <div class="card">
+    <div class="kpi-label">Borradores / Enviadas</div>
+    <div class="kpi-value" style="color:#60a5fa;">{{ stats.applied }}</div>
+  </div>
+</div>
+
+<div class="section card">
+  <h2>Estado de Conexiones e Integraciones {% if live_checked %}<span class="badge badge-ok">Verificación en vivo</span>{% endif %}</h2>
+  <div class="grid grid-api">
+    {% for item in integrations %}
+    <div class="card" style="background:var(--surface-alt);">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <strong>{{ item.name }}</strong>
+        <span class="badge badge-{{ item.status }}">{{ item.status | upper }}</span>
+      </div>
+      <div class="muted">{{ item.detail }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="section card">
+  <h2>Historial de Escaneos y Errores</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha (UTC)</th>
+          <th>Origen</th>
+          <th>Estado</th>
+          <th>Recolectadas</th>
+          <th>Nuevas</th>
+          <th>Evaluadas</th>
+          <th>Notificadas</th>
+          <th>Errores / Detalle</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in recent_runs %}
+        <tr>
+          <td>{{ run.started_at.strftime("%Y-%m-%d %H:%M:%S") }}</td>
+          <td>{{ run.trigger }}</td>
+          <td>
+            {% if run.status == "success" %}
+              <span class="badge badge-ok">OK</span>
+            {% elif run.status == "partial" %}
+              <span class="badge badge-warning">PARCIAL</span>
+            {% else %}
+              <span class="badge badge-muted">{{ run.status }}</span>
+            {% endif %}
+          </td>
+          <td>{{ run.fetched }}</td>
+          <td>{{ run.inserted }}</td>
+          <td>{{ run.evaluated }}</td>
+          <td>{{ run.notified }}</td>
+          <td>
+            {% if run.errors > 0 %}
+              <span class="badge badge-error">{{ run.errors }} error(es)</span>
+              {% if run.error_summary %}
+              <ul class="error-list">
+                {% for err in run.error_summary %}
+                <li>{{ err }}</li>
+                {% endfor %}
+              </ul>
+              {% endif %}
+            {% else %}
+              <span class="muted">Sin errores</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="muted">Aún no se han registrado ciclos desde esta actualización. Pulsa "Ejecutar Escaneo Ahora" para registrar el primero.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="section card">
+  <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+    <h2 style="margin:0;">Vacantes Recientes</h2>
+    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+      <a class="btn btn-sm {% if not status_filter %}btn-primary{% endif %}" href="/panel">Todas</a>
+      <a class="btn btn-sm {% if status_filter == 'viable' %}btn-primary{% endif %}" href="/panel?status=viable">Viables</a>
+      <a class="btn btn-sm {% if status_filter == 'discarded' %}btn-primary{% endif %}" href="/panel?status=discarded">Descartadas</a>
+      <a class="btn btn-sm {% if status_filter == 'ingested' %}btn-primary{% endif %}" href="/panel?status=ingested">Pendientes</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Fuente</th>
+          <th>Empresa / Puesto</th>
+          <th>Puntaje</th>
+          <th>Canal</th>
+          <th>Estado</th>
+          <th>Acciones</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for job in jobs %}
+        <tr>
+          <td class="muted">{{ job.discovered_at.strftime("%m-%d %H:%M") }}</td>
+          <td>{{ job.source }}</td>
+          <td>
+            <strong>{{ job.title }}</strong><br>
+            <span class="muted">{{ job.company }}</span>
+            {% if job.evaluation and job.evaluation.missing_gaps %}
+              <div class="muted" style="margin-top:4px;">Brechas: {{ job.evaluation.missing_gaps[:2] | join(" · ") }}</div>
+            {% endif %}
+          </td>
+          <td>
+            {% if job.evaluation %}
+              {% if job.evaluation.viability_score > runtime.viability_threshold %}
+                <span class="badge badge-ok">{{ job.evaluation.viability_score }}%</span>
+              {% else %}
+                <span class="badge badge-muted">{{ job.evaluation.viability_score }}%</span>
+              {% endif %}
+            {% else %}
+              <span class="muted">—</span>
+            {% endif %}
+          </td>
+          <td class="muted">{{ job.application_channel }}</td>
+          <td><span class="badge badge-muted">{{ job.status }}</span></td>
+          <td>
+            {% if job.deliverable %}
+              <a class="btn btn-sm" href="/panel/jobs/{{ job.id }}/pdf">Descargar CV</a>
+            {% elif job.evaluation and job.evaluation.viability_score > runtime.viability_threshold %}
+              <form method="post" action="/panel/jobs/{{ job.id }}/deliverables" style="margin:0;">
+                <button class="btn btn-sm btn-primary" type="submit">Generar CV</button>
+              </form>
+            {% else %}
+              <a class="btn btn-sm" href="{{ job.canonical_url }}" target="_blank">Ver oferta</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="muted">No hay vacantes para el filtro seleccionado.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

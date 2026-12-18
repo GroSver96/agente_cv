@@ -27,8 +27,18 @@ def test_run_full_cycle_counts_metrics_and_handles_errors(monkeypatch) -> None:
     monkeypatch.setattr(scheduler_mod, "is_gmail_configured", lambda _cfg: False)
     monkeypatch.setattr(
         scheduler_mod,
+        "get_or_create_app_settings",
+        lambda _db, _cfg=None: SimpleNamespace(
+            viability_threshold=70,
+            search_keywords=["python"],
+            scan_interval_minutes=360,
+            scheduler_paused=False,
+        ),
+    )
+    monkeypatch.setattr(
+        scheduler_mod,
         "collect_all_portals",
-        lambda limit_per_portal: sample_jobs,
+        lambda keywords=None, limit_per_portal=8: sample_jobs,
     )
 
     call_count = {"n": 0}
@@ -46,7 +56,7 @@ def test_run_full_cycle_counts_metrics_and_handles_errors(monkeypatch) -> None:
     def fake_evaluate(_db, job, settings=None):
         if "Java" in job.title:
             raise RuntimeError("Fallo simulado en evaluación")
-        return SimpleNamespace(is_viable=True)
+        return SimpleNamespace(is_viable=True, viability_score=85)
 
     processed = []
     monkeypatch.setattr(scheduler_mod, "ingest_job", fake_ingest)
